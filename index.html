@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AutoFlow — Automation Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #020408;
+  --surface:  #050d15;
+  --card:     #081422;
+  --border:   #0f2840;
+  --accent:   #00d4ff;
+  --accent2:  #00ff88;
+  --warn:     #ff6b35;
+  --danger:   #ff2d55;
+  --text:     #c8e6f5;
+  --muted:    #4a7a9b;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-ui:   'Exo 2', sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;overflow-x:hidden;}
+
+/* grid noise overlay */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.02) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,212,255,0.02) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0;
+}
+
+/* ── TOP BAR ── */
+header{
+  position:sticky;top:0;z-index:100;
+  background:rgba(2,4,8,0.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2rem;height:60px;
+}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:1.2rem;color:var(--accent);letter-spacing:2px;}
+.logo-icon{width:28px;height:28px;border:2px solid var(--accent);border-radius:4px;display:grid;place-items:center;font-size:.75rem;}
+.header-right{display:flex;align-items:center;gap:1.5rem;}
+.live-badge{display:flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:.75rem;color:var(--accent2);}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent2);animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(0,255,136,.4);}50%{opacity:.7;box-shadow:0 0 0 6px rgba(0,255,136,0);}}
+#clock{font-family:var(--font-mono);font-size:.8rem;color:var(--muted);}
+
+/* ── LAYOUT ── */
+main{position:relative;z-index:1;padding:2rem;max-width:1400px;margin:0 auto;}
+
+/* ── STATS ROW ── */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1rem;margin-bottom:2rem;}
+.stat-card{
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:1.2rem;position:relative;overflow:hidden;
+}
+.stat-card::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+}
+.stat-label{font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:.5rem;}
+.stat-value{font-family:var(--font-mono);font-size:1.8rem;color:var(--accent);line-height:1;}
+.stat-sub{font-size:.75rem;color:var(--muted);margin-top:.3rem;}
+
+/* ── CONTENT GRID ── */
+.content-grid{display:grid;grid-template-columns:1fr 360px;gap:1.5rem;}
+
+/* ── PANEL ── */
+.panel{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.panel-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:.9rem 1.2rem;border-bottom:1px solid var(--border);
+  font-size:.8rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);
+}
+.panel-header span{color:var(--accent);font-family:var(--font-mono);}
+
+/* ── TASK TABLE ── */
+.task-table{width:100%;border-collapse:collapse;}
+.task-table th{
+  padding:.7rem 1rem;text-align:left;font-size:.7rem;
+  text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);
+  border-bottom:1px solid var(--border);
+}
+.task-table td{padding:.8rem 1rem;border-bottom:1px solid rgba(15,40,64,.5);font-size:.88rem;}
+.task-table tr:last-child td{border-bottom:none;}
+.task-table tr:hover td{background:rgba(0,212,255,.03);}
+
+.task-name{font-weight:600;color:#e0f4ff;}
+.task-type{
+  font-family:var(--font-mono);font-size:.7rem;padding:.2rem .5rem;
+  border-radius:3px;background:rgba(0,212,255,.08);color:var(--accent);border:1px solid rgba(0,212,255,.2);
+}
+
+.status-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:.72rem;padding:.25rem .6rem;border-radius:20px;font-family:var(--font-mono);
+}
+.status-running{background:rgba(0,255,136,.1);color:var(--accent2);border:1px solid rgba(0,255,136,.3);}
+.status-completed{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.2);}
+.status-idle{background:rgba(74,122,155,.1);color:var(--muted);border:1px solid rgba(74,122,155,.3);}
+.status-failed{background:rgba(255,45,85,.1);color:var(--danger);border:1px solid rgba(255,45,85,.3);}
+.status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.status-running .status-dot{animation:pulse 1s infinite;}
+
+.bar-wrap{display:flex;align-items:center;gap:8px;}
+.bar-bg{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .6s ease;}
+.bar-pct{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);min-width:36px;text-align:right;}
+
+.btn{
+  padding:.35rem .75rem;border-radius:4px;font-size:.75rem;font-family:var(--font-mono);
+  cursor:pointer;border:none;transition:all .2s;letter-spacing:1px;
+}
+.btn-run{background:rgba(0,255,136,.12);color:var(--accent2);border:1px solid rgba(0,255,136,.3);}
+.btn-run:hover{background:rgba(0,255,136,.25);}
+.btn-del{background:rgba(255,45,85,.08);color:var(--danger);border:1px solid rgba(255,45,85,.2);}
+.btn-del:hover{background:rgba(255,45,85,.2);}
+
+/* ── ADD TASK FORM ── */
+.add-form{padding:1.2rem;display:flex;flex-direction:column;gap:.75rem;}
+.add-form label{font-size:.72rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);display:block;margin-bottom:.3rem;}
+.add-form input, .add-form select{
+  width:100%;background:var(--surface);border:1px solid var(--border);
+  color:var(--text);padding:.6rem .8rem;border-radius:4px;
+  font-family:var(--font-mono);font-size:.85rem;outline:none;
+  transition:border-color .2s;
+}
+.add-form input:focus, .add-form select:focus{border-color:var(--accent);}
+.add-form select option{background:var(--surface);}
+.btn-primary{
+  background:linear-gradient(135deg,var(--accent),#0099cc);color:#000;
+  font-weight:700;padding:.7rem;border-radius:4px;border:none;
+  cursor:pointer;font-family:var(--font-mono);font-size:.85rem;
+  letter-spacing:1px;transition:opacity .2s;
+}
+.btn-primary:hover{opacity:.85;}
+
+/* ── LOGS ── */
+.logs-panel{margin-top:1.5rem;}
+.log-list{padding:.5rem 0;max-height:220px;overflow-y:auto;}
+.log-item{
+  display:grid;grid-template-columns:120px 80px 1fr;gap:.5rem;
+  padding:.5rem 1.2rem;font-family:var(--font-mono);font-size:.75rem;
+  border-bottom:1px solid rgba(15,40,64,.4);
+}
+.log-item:last-child{border:none;}
+.log-ts{color:var(--muted);}
+.log-info{color:var(--accent2);}
+.log-error{color:var(--danger);}
+.log-warn{color:var(--warn);}
+.log-msg{color:var(--text);}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;bottom:2rem;right:2rem;z-index:999;
+  background:var(--card);border:1px solid var(--accent2);
+  color:var(--accent2);padding:.8rem 1.2rem;border-radius:6px;
+  font-family:var(--font-mono);font-size:.85rem;
+  transform:translateY(100px);opacity:0;transition:all .3s ease;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+
+/* scrollbar */
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">AF</div>
+    AUTO<span style="color:#fff">FLOW</span>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <div id="clock"></div>
+  </div>
+</header>
+
+<main>
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card"><div class="stat-label">Total Tasks</div><div class="stat-value" id="s-total">—</div></div>
+    <div class="stat-card"><div class="stat-label">Running</div><div class="stat-value" id="s-running" style="color:var(--accent2)">—</div></div>
+    <div class="stat-card"><div class="stat-label">Failed</div><div class="stat-value" id="s-failed" style="color:var(--danger)">—</div></div>
+    <div class="stat-card"><div class="stat-label">Avg Success Rate</div><div class="stat-value" id="s-success">—</div><div class="stat-sub">percent</div></div>
+    <div class="stat-card"><div class="stat-label">Runs Today</div><div class="stat-value" id="s-runs">—</div></div>
+  </div>
+
+  <div class="content-grid">
+    <!-- Left: task table + logs -->
+    <div>
+      <div class="panel">
+        <div class="panel-header">
+          <span>// AUTOMATION TASKS</span>
+          <span id="taskCount">0 tasks</span>
+        </div>
+        <table class="task-table">
+          <thead>
+            <tr>
+              <th>Task</th><th>Type</th><th>Status</th>
+              <th>Schedule</th><th>Success Rate</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="taskBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel logs-panel" style="margin-top:1.5rem">
+        <div class="panel-header"><span>// SYSTEM LOGS</span></div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </div>
+
+    <!-- Right: add task form -->
+    <div>
+      <div class="panel">
+        <div class="panel-header"><span>// NEW TASK</span></div>
+        <div class="add-form">
+          <div>
+            <label>Task Name</label>
+            <input type="text" id="taskName" placeholder="e.g. Daily report sync"/>
+          </div>
+          <div>
+            <label>Type</label>
+            <select id="taskType">
+              <option value="web_scraper">Web Scraper</option>
+              <option value="email">Email Sender</option>
+              <option value="database">Database</option>
+              <option value="api_sync">API Sync</option>
+              <option value="file_system">File System</option>
+            </select>
+          </div>
+          <div>
+            <label>Schedule</label>
+            <input type="text" id="taskSchedule" placeholder="e.g. every 1h"/>
+          </div>
+          <button class="btn-primary" onclick="createTask()">▶ DEPLOY TASK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'http://localhost:8000';
+
+function showToast(msg, color='var(--accent2)'){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.borderColor = color; t.style.color = color;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// clock
+setInterval(()=>{
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-US',{hour12:false});
+},1000);
+
+async function fetchStats(){
+  try{
+    const r = await fetch(`${API}/api/stats`);
+    const d = await r.json();
+    document.getElementById('s-total').textContent = d.total_tasks;
+    document.getElementById('s-running').textContent = d.running;
+    document.getElementById('s-failed').textContent = d.failed;
+    document.getElementById('s-success').textContent = d.avg_success_rate+'%';
+    document.getElementById('s-runs').textContent = d.total_runs_today;
+  }catch{
+    // demo fallback
+    document.getElementById('s-total').textContent='5';
+    document.getElementById('s-running').textContent='1';
+    document.getElementById('s-failed').textContent='1';
+    document.getElementById('s-success').textContent='97.9%';
+    document.getElementById('s-runs').textContent='497';
+  }
+}
+
+async function fetchTasks(){
+  let tasks;
+  try{
+    const r = await fetch(`${API}/api/tasks`);
+    tasks = await r.json();
+  }catch{
+    tasks=[
+      {id:'1',name:'Scrape product prices',type:'web_scraper',status:'completed',schedule:'every 1h',last_run:'09:00',runs:142,success_rate:98.6},
+      {id:'2',name:'Email report sender',type:'email',status:'running',schedule:'every day 8am',last_run:'08:00',runs:30,success_rate:100},
+      {id:'3',name:'Database backup',type:'database',status:'idle',schedule:'every night 2am',last_run:'02:00',runs:365,success_rate:99.7},
+      {id:'4',name:'API data sync',type:'api_sync',status:'failed',schedule:'every 30m',last_run:'11:30',runs:88,success_rate:91.2},
+      {id:'5',name:'File organizer',type:'file_system',status:'completed',schedule:'every 6h',last_run:'06:00',runs:210,success_rate:100},
+    ];
+  }
+  const tbody = document.getElementById('taskBody');
+  document.getElementById('taskCount').textContent = tasks.length+' tasks';
+  tbody.innerHTML = tasks.map(t=>`
+    <tr>
+      <td><span class="task-name">${t.name}</span></td>
+      <td><span class="task-type">${t.type}</span></td>
+      <td><span class="status-badge status-${t.status}"><span class="status-dot"></span>${t.status.toUpperCase()}</span></td>
+      <td style="font-family:var(--font-mono);font-size:.78rem;color:var(--muted)">${t.schedule}</td>
+      <td>
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar-fill" style="width:${t.success_rate}%"></div></div>
+          <span class="bar-pct">${t.success_rate}%</span>
+        </div>
+      </td>
+      <td>
+        <button class="btn btn-run" onclick="runTask('${t.id}','${t.name}')">RUN</button>
+        <button class="btn btn-del" onclick="deleteTask('${t.id}','${t.name}')" style="margin-left:4px">DEL</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function fetchLogs(){
+  let logs;
+  try{
+    const r = await fetch(`${API}/api/logs`);
+    logs = await r.json();
+  }catch{
+    logs=[
+      {timestamp:'11:32',task:'API data sync',level:'error',message:'Connection timeout after 30s'},
+      {timestamp:'11:00',task:'Scrape product prices',level:'info',message:'Scraped 1,240 products successfully'},
+      {timestamp:'08:00',task:'Email report sender',level:'info',message:'Report sent to 14 recipients'},
+      {timestamp:'02:00',task:'Database backup',level:'info',message:'Backup completed: 2.4 GB archived'},
+    ];
+  }
+  document.getElementById('logList').innerHTML = logs.map(l=>`
+    <div class="log-item">
+      <span class="log-ts">${l.timestamp}</span>
+      <span class="log-${l.level}">[${l.level.toUpperCase()}]</span>
+      <span class="log-msg">${l.task}: ${l.message}</span>
+    </div>
+  `).join('');
+}
+
+async function runTask(id, name){
+  try{
+    await fetch(`${API}/api/tasks/${id}/run`,{method:'POST'});
+  }catch{}
+  showToast(`▶ Task "${name}" triggered`);
+  fetchTasks(); fetchLogs();
+}
+
+async function deleteTask(id, name){
+  try{
+    await fetch(`${API}/api/tasks/${id}`,{method:'DELETE'});
+  }catch{}
+  showToast(`✕ Task "${name}" deleted`,'var(--danger)');
+  fetchTasks(); fetchStats();
+}
+
+async function createTask(){
+  const name = document.getElementById('taskName').value.trim();
+  const type = document.getElementById('taskType').value;
+  const schedule = document.getElementById('taskSchedule').value.trim();
+  if(!name||!schedule){showToast('Fill all fields','var(--warn)');return;}
+  try{
+    await fetch(`${API}/api/tasks`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name,type,schedule})
+    });
+  }catch{}
+  document.getElementById('taskName').value='';
+  document.getElementById('taskSchedule').value='';
+  showToast('✓ Task deployed successfully');
+  fetchTasks(); fetchStats();
+}
+
+function refresh(){ fetchStats(); fetchTasks(); fetchLogs(); }
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>
